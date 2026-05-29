@@ -1,0 +1,169 @@
+name: sicae
+
+services:
+  # Servidor 1
+  postgres-users:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sicae}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sicae}
+      POSTGRES_DB: ${POSTGRES_DB:-sicae_users}
+    ports:
+      - "5432:5432"
+    volumes:
+      - users-data:/var/lib/postgresql/data
+      - ./database/users:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sicae} -d ${POSTGRES_DB:-sicae_users}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - sicae-net
+
+  user-service:
+    build:
+      context: ./services/user-service
+    environment:
+      SERVER_PORT: 8081
+      DB_HOST: postgres-users
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-sicae_users}
+      DB_USER: ${POSTGRES_USER:-sicae}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-sicae}
+      JWT_SECRET: ${JWT_SECRET:-sicae-local-development-secret-with-at-least-32-characters}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-sicae-internal-token}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-admin123}
+    depends_on:
+      postgres-users:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    networks:
+      - sicae-net
+
+  auth-service:
+    build:
+      context: ./services/auth-service
+    environment:
+      SERVER_PORT: 8080
+      USER_SERVICE_URL: http://user-service:8081
+      JWT_SECRET: ${JWT_SECRET:-sicae-local-development-secret-with-at-least-32-characters}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-sicae-internal-token}
+      JWT_EXPIRATION_MINUTES: 240
+    depends_on:
+      - user-service
+    ports:
+      - "8080:8080"
+    networks:
+      - sicae-net
+
+  # Servidor 2
+  mysql-vehicles:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-sicae_root}
+      MYSQL_DATABASE: sicae_vehicles
+      MYSQL_USER: ${MYSQL_USER:-sicae}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-sicae}
+    ports:
+      - "3307:3306"
+    volumes:
+      - vehicles-data:/var/lib/mysql
+      - ./database/vehicles:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u${MYSQL_USER:-sicae} -p${MYSQL_PASSWORD:-sicae} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - sicae-net
+
+  vehicle-service:
+    build:
+      context: ./services/vehicle-service
+    environment:
+      PORT: 8082
+      DB_HOST: mysql-vehicles
+      DB_PORT: 3306
+      DB_NAME: sicae_vehicles
+      DB_USER: ${MYSQL_USER:-sicae}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-sicae}
+      JWT_SECRET: ${JWT_SECRET:-sicae-local-development-secret-with-at-least-32-characters}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-sicae-internal-token}
+    depends_on:
+      mysql-vehicles:
+        condition: service_healthy
+    ports:
+      - "8082:8082"
+    networks:
+      - sicae-net
+
+  # Servidor 3
+  mysql-parking:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-sicae_root}
+      MYSQL_DATABASE: sicae_parking
+      MYSQL_USER: ${MYSQL_USER:-sicae}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-sicae}
+    ports:
+      - "3308:3306"
+    volumes:
+      - parking-data:/var/lib/mysql
+      - ./database/parking:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u${MYSQL_USER:-sicae} -p${MYSQL_PASSWORD:-sicae} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - sicae-net
+
+  parking-service:
+    build:
+      context: ./services/parking-service
+    environment:
+      PORT: 8083
+      DB_HOST: mysql-parking
+      DB_PORT: 3306
+      DB_NAME: sicae_parking
+      DB_USER: ${MYSQL_USER:-sicae}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-sicae}
+      JWT_SECRET: ${JWT_SECRET:-sicae-local-development-secret-with-at-least-32-characters}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-sicae-internal-token}
+      USER_SERVICE_URL: http://user-service:8081
+      VEHICLE_SERVICE_URL: http://vehicle-service:8082
+    depends_on:
+      mysql-parking:
+        condition: service_healthy
+      vehicle-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+    ports:
+      - "8083:8083"
+    networks:
+      - sicae-net
+
+  test-ui:
+    build:
+      context: ./test-ui
+    depends_on:
+      - auth-service
+      - user-service
+      - vehicle-service
+      - parking-service
+    ports:
+      - "8090:80"
+    networks:
+      - sicae-net
+
+networks:
+  sicae-net:
+    driver: bridge
+
+volumes:
+  users-data:
+  vehicles-data:
+  parking-data:

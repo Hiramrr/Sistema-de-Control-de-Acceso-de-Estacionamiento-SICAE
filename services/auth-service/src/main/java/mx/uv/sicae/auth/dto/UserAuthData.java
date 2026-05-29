@@ -1,0 +1,13 @@
+package mx.uv.sicae.auth.dto;
+
+public record UserAuthData(
+    Integer idUsuario,
+    Integer idRol,
+    String rol,
+    String usuario,
+    String nombreCompleto,
+    Integer idTipoUsuario,
+    String tipoUsuario,
+    String claveUsuario,
+    Boolean activo) {
+}

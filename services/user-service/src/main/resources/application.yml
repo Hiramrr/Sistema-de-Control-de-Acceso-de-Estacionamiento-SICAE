@@ -1,0 +1,20 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:sicae_users}
+    username: ${DB_USER:sicae}
+    password: ${DB_PASSWORD:sicae}
+  jackson:
+    time-zone: UTC
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+sicae:
+  jwt:
+    secret: ${JWT_SECRET:sicae-local-development-secret-with-at-least-32-characters}
+  internal-token: ${INTERNAL_TOKEN:sicae-internal-token}
+  admin-seed-password: ${ADMIN_SEED_PASSWORD:admin123}

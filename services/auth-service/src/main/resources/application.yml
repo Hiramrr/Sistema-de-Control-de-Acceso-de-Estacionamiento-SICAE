@@ -1,0 +1,9 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+sicae:
+  user-service-url: ${USER_SERVICE_URL:http://localhost:8081}
+  internal-token: ${INTERNAL_TOKEN:sicae-internal-token}
+  jwt:
+    secret: ${JWT_SECRET:sicae-local-development-secret-with-at-least-32-characters}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:240}
